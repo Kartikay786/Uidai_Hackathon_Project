@@ -1,0 +1,809 @@
+{
+ "cells": [
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "id": "b0939a3e-a260-4074-9b5f-c0b9e3c66de9",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\n",
+    "import numpy as np\n",
+    "import os\n",
+    "\n",
+    "pd.set_option(\"display.max_columns\", None)\n",
+    "pd.set_option(\"display.float_format\", \"{:.2f}\".format)\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "id": "797a3752-da9e-472f-8948-ffa6577524c9",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def load_csvs_from_folder(folder_path):\n",
+    "    dfs = []\n",
+    "    for file in os.listdir(folder_path):\n",
+    "        if file.endswith(\".csv\"):\n",
+    "            file_path = os.path.join(folder_path, file)\n",
+    "            df = pd.read_csv(file_path, low_memory=False)\n",
+    "            dfs.append(df)\n",
+    "    return pd.concat(dfs, ignore_index=True)\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 6,
+   "id": "9cca7404-ac64-4ec2-bb34-66f5210d0c95",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "bio_df = load_csvs_from_folder(\"api_data_aadhar_biometric\")\n",
+    "demo_df = load_csvs_from_folder(\"api_data_aadhar_demographic\")\n",
+    "enrol_df = load_csvs_from_folder(\"api_data_aadhar_enrolment\")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 8,
+   "id": "41ee8351-f1b1-445b-841b-e557937603bc",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(2071700, 6)\n",
+      "(1006029, 7)\n",
+      "(1861108, 6)\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(demo_df.shape)\n",
+    "print(enrol_df.shape)\n",
+    "print(bio_df.shape)\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 9,
+   "id": "17560139-f7ba-4d9e-87ea-43cda515e3cc",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      "Biometric Dataset\n",
+      "(1861108, 6)\n",
+      "         date    state      district  pincode  bio_age_5_17  bio_age_17_\n",
+      "0  01-03-2025  Haryana  Mahendragarh   123029           280          577\n",
+      "1  01-03-2025    Bihar     Madhepura   852121           144          369\n",
+      "\n",
+      "Demographic Dataset\n",
+      "(2071700, 6)\n",
+      "         date           state   district  pincode  demo_age_5_17  demo_age_17_\n",
+      "0  01-03-2025   Uttar Pradesh  Gorakhpur   273213             49           529\n",
+      "1  01-03-2025  Andhra Pradesh   Chittoor   517132             22           375\n",
+      "\n",
+      "Enrollment Dataset\n",
+      "(1006029, 7)\n",
+      "         date      state          district  pincode  age_0_5  age_5_17  \\\n",
+      "0  02-03-2025  Meghalaya  East Khasi Hills   793121       11        61   \n",
+      "1  09-03-2025  Karnataka   Bengaluru Urban   560043       14        33   \n",
+      "\n",
+      "   age_18_greater  \n",
+      "0              37  \n",
+      "1              39  \n"
+     ]
+    }
+   ],
+   "source": [
+    "for name, df in {\n",
+    "    \"Biometric\": bio_df,\n",
+    "    \"Demographic\": demo_df,\n",
+    "    \"Enrollment\": enrol_df\n",
+    "}.items():\n",
+    "    print(f\"\\n{name} Dataset\")\n",
+    "    print(df.shape)\n",
+    "    print(df.head(2))\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08ce7bbd-87ac-45bf-a751-0654ae39f635",
+   "metadata": {},
+   "source": [
+    "# Standardization Function"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 10,
+   "id": "38f2299f-4324-4160-a7ef-a6117befae3f",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def preprocess(df):\n",
+    "    df = df.copy()\n",
+    "\n",
+    "    df[\"date\"] = pd.to_datetime(df[\"date\"], errors=\"coerce\")\n",
+    "\n",
+    "    df[\"state\"] = df[\"state\"].str.strip().str.title()\n",
+    "    df[\"district\"] = df[\"district\"].str.strip().str.title()\n",
+    "    df[\"pincode\"] = df[\"pincode\"].astype(str).str.zfill(6)\n",
+    "\n",
+    "    df = df.dropna(subset=[\"date\"])\n",
+    "\n",
+    "    return df\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 11,
+   "id": "45f557cf-dfef-4315-8029-7b64a5584d83",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "bio_df = preprocess(bio_df)\n",
+    "demo_df = preprocess(demo_df)\n",
+    "enroll_df = preprocess(enrol_df)\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "b32fdc7b-9c6b-4861-9e98-0fafbfd3947f",
+   "metadata": {},
+   "source": [
+    "# feature_engineering"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 13,
+   "id": "f0d6586e-5b0d-4b51-adfa-46d749554e24",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Biometric features\n",
+    "bio_df[\"total_bio_updates\"] = (\n",
+    "    bio_df[\"bio_age_5_17\"] + bio_df[\"bio_age_17_\"]\n",
+    ")\n",
+    "\n",
+    "bio_df[\"child_bio_ratio\"] = (\n",
+    "    bio_df[\"bio_age_5_17\"] /\n",
+    "    bio_df[\"total_bio_updates\"].replace(0, np.nan)\n",
+    ")\n",
+    "\n",
+    "# Demographic features\n",
+    "demo_df[\"total_demo_updates\"] = (\n",
+    "    demo_df[\"demo_age_5_17\"] + demo_df[\"demo_age_17_\"]\n",
+    ")\n",
+    "\n",
+    "demo_df[\"adult_demo_ratio\"] = (\n",
+    "    demo_df[\"demo_age_17_\"] /\n",
+    "    demo_df[\"total_demo_updates\"].replace(0, np.nan)\n",
+    ")\n",
+    "\n",
+    "# Enrollment features\n",
+    "enrol_df[\"total_enrollment\"] = (\n",
+    "    enrol_df[\"age_0_5\"] +\n",
+    "    enrol_df[\"age_5_17\"] +\n",
+    "    enrol_df[\"age_18_greater\"]\n",
+    ")\n",
+    "\n",
+    "enrol_df[\"child_enroll_ratio\"] = (\n",
+    "    enrol_df[\"age_0_5\"] /\n",
+    "    enrol_df[\"total_enrollment\"].replace(0, np.nan)\n",
+    ")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 14,
+   "id": "5660e596-65a8-4272-b9c5-0b405c9c71d9",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>date</th>\n",
+       "      <th>state</th>\n",
+       "      <th>district</th>\n",
+       "      <th>pincode</th>\n",
+       "      <th>demo_age_5_17</th>\n",
+       "      <th>demo_age_17_</th>\n",
+       "      <th>total_demo_updates</th>\n",
+       "      <th>adult_demo_ratio</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>2025-01-03</td>\n",
+       "      <td>Uttar Pradesh</td>\n",
+       "      <td>Gorakhpur</td>\n",
+       "      <td>273213</td>\n",
+       "      <td>49</td>\n",
+       "      <td>529</td>\n",
+       "      <td>578</td>\n",
+       "      <td>0.92</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>2025-01-03</td>\n",
+       "      <td>Andhra Pradesh</td>\n",
+       "      <td>Chittoor</td>\n",
+       "      <td>517132</td>\n",
+       "      <td>22</td>\n",
+       "      <td>375</td>\n",
+       "      <td>397</td>\n",
+       "      <td>0.94</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>2025-01-03</td>\n",
+       "      <td>Gujarat</td>\n",
+       "      <td>Rajkot</td>\n",
+       "      <td>360006</td>\n",
+       "      <td>65</td>\n",
+       "      <td>765</td>\n",
+       "      <td>830</td>\n",
+       "      <td>0.92</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>2025-01-03</td>\n",
+       "      <td>Andhra Pradesh</td>\n",
+       "      <td>Srikakulam</td>\n",
+       "      <td>532484</td>\n",
+       "      <td>24</td>\n",
+       "      <td>314</td>\n",
+       "      <td>338</td>\n",
+       "      <td>0.93</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>2025-01-03</td>\n",
+       "      <td>Rajasthan</td>\n",
+       "      <td>Udaipur</td>\n",
+       "      <td>313801</td>\n",
+       "      <td>45</td>\n",
+       "      <td>785</td>\n",
+       "      <td>830</td>\n",
+       "      <td>0.95</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "        date           state    district pincode  demo_age_5_17  demo_age_17_  \\\n",
+       "0 2025-01-03   Uttar Pradesh   Gorakhpur  273213             49           529   \n",
+       "1 2025-01-03  Andhra Pradesh    Chittoor  517132             22           375   \n",
+       "2 2025-01-03         Gujarat      Rajkot  360006             65           765   \n",
+       "3 2025-01-03  Andhra Pradesh  Srikakulam  532484             24           314   \n",
+       "4 2025-01-03       Rajasthan     Udaipur  313801             45           785   \n",
+       "\n",
+       "   total_demo_updates  adult_demo_ratio  \n",
+       "0                 578              0.92  \n",
+       "1                 397              0.94  \n",
+       "2                 830              0.92  \n",
+       "3                 338              0.93  \n",
+       "4                 830              0.95  "
+      ]
+     },
+     "execution_count": 14,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "demo_df.head()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 22,
+   "id": "0caf82aa-cb5f-4b29-bea9-4cb4f6a5c4ef",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def monthly_aggregate(df, value_cols):\n",
+    "    df = df.copy()\n",
+    "\n",
+    "    # FORCE datetime conversion INSIDE function\n",
+    "    df[\"date\"] = pd.to_datetime(df[\"date\"], errors=\"coerce\")\n",
+    "\n",
+    "    # SAFEST month extraction (NO .to_period)\n",
+    "    df[\"month\"] = df[\"date\"].dt.strftime(\"%Y-%m-01\")\n",
+    "    df[\"month\"] = pd.to_datetime(df[\"month\"])\n",
+    "\n",
+    "    return (\n",
+    "        df.groupby([\"month\", \"state\", \"district\", \"pincode\"], dropna=False)[value_cols]\n",
+    "        .sum()\n",
+    "        .reset_index()\n",
+    "    )\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "9e751ad3-ef18-4621-9d7c-1dd7f431b5f2",
+   "metadata": {},
+   "outputs": [],
+   "source": []
+  },
+  {
+   "cell_type": "markdown",
+   "id": "90a6dc95-8b01-4b66-9a21-70319ac6f251",
+   "metadata": {},
+   "source": [
+    "# temporal_aggregation"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 23,
+   "id": "fa18a38f-f2f7-4f4d-98b5-1d86ac66ba07",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "bio_m = monthly_aggregate(\n",
+    "    bio_df, [\"total_bio_updates\"]\n",
+    ")\n",
+    "\n",
+    "demo_m = monthly_aggregate(\n",
+    "    demo_df, [\"total_demo_updates\"]\n",
+    ")\n",
+    "\n",
+    "enrol_m = monthly_aggregate(\n",
+    "    enrol_df, [\"total_enrollment\"]\n",
+    ")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 25,
+   "id": "7e8e671c-f29f-48e2-807a-0bd65464aa4d",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>month</th>\n",
+       "      <th>state</th>\n",
+       "      <th>district</th>\n",
+       "      <th>pincode</th>\n",
+       "      <th>total_demo_updates</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>2025-01-01</td>\n",
+       "      <td>Andaman &amp; Nicobar Islands</td>\n",
+       "      <td>Andamans</td>\n",
+       "      <td>744101</td>\n",
+       "      <td>18</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>2025-01-01</td>\n",
+       "      <td>Andaman &amp; Nicobar Islands</td>\n",
+       "      <td>Andamans</td>\n",
+       "      <td>744103</td>\n",
+       "      <td>5</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>2025-01-01</td>\n",
+       "      <td>Andaman &amp; Nicobar Islands</td>\n",
+       "      <td>Andamans</td>\n",
+       "      <td>744105</td>\n",
+       "      <td>2</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>2025-01-01</td>\n",
+       "      <td>Andaman &amp; Nicobar Islands</td>\n",
+       "      <td>Andamans</td>\n",
+       "      <td>744106</td>\n",
+       "      <td>5</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>2025-01-01</td>\n",
+       "      <td>Andaman &amp; Nicobar Islands</td>\n",
+       "      <td>Andamans</td>\n",
+       "      <td>744107</td>\n",
+       "      <td>1</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>...</th>\n",
+       "      <td>...</td>\n",
+       "      <td>...</td>\n",
+       "      <td>...</td>\n",
+       "      <td>...</td>\n",
+       "      <td>...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>309470</th>\n",
+       "      <td>2025-12-01</td>\n",
+       "      <td>West Bengal</td>\n",
+       "      <td>West Midnapore</td>\n",
+       "      <td>721517</td>\n",
+       "      <td>36</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>309471</th>\n",
+       "      <td>2025-12-01</td>\n",
+       "      <td>Westbengal</td>\n",
+       "      <td>Hooghly</td>\n",
+       "      <td>712232</td>\n",
+       "      <td>2</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>309472</th>\n",
+       "      <td>2025-12-01</td>\n",
+       "      <td>Westbengal</td>\n",
+       "      <td>Hooghly</td>\n",
+       "      <td>712247</td>\n",
+       "      <td>2</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>309473</th>\n",
+       "      <td>2025-12-01</td>\n",
+       "      <td>Westbengal</td>\n",
+       "      <td>Hooghly</td>\n",
+       "      <td>712258</td>\n",
+       "      <td>4</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>309474</th>\n",
+       "      <td>2025-12-01</td>\n",
+       "      <td>Westbengal</td>\n",
+       "      <td>Howrah</td>\n",
+       "      <td>711307</td>\n",
+       "      <td>1</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "<p>309475 rows × 5 columns</p>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "            month                      state        district pincode  \\\n",
+       "0      2025-01-01  Andaman & Nicobar Islands        Andamans  744101   \n",
+       "1      2025-01-01  Andaman & Nicobar Islands        Andamans  744103   \n",
+       "2      2025-01-01  Andaman & Nicobar Islands        Andamans  744105   \n",
+       "3      2025-01-01  Andaman & Nicobar Islands        Andamans  744106   \n",
+       "4      2025-01-01  Andaman & Nicobar Islands        Andamans  744107   \n",
+       "...           ...                        ...             ...     ...   \n",
+       "309470 2025-12-01                West Bengal  West Midnapore  721517   \n",
+       "309471 2025-12-01                 Westbengal         Hooghly  712232   \n",
+       "309472 2025-12-01                 Westbengal         Hooghly  712247   \n",
+       "309473 2025-12-01                 Westbengal         Hooghly  712258   \n",
+       "309474 2025-12-01                 Westbengal          Howrah  711307   \n",
+       "\n",
+       "        total_demo_updates  \n",
+       "0                       18  \n",
+       "1                        5  \n",
+       "2                        2  \n",
+       "3                        5  \n",
+       "4                        1  \n",
+       "...                    ...  \n",
+       "309470                  36  \n",
+       "309471                   2  \n",
+       "309472                   2  \n",
+       "309473                   4  \n",
+       "309474                   1  \n",
+       "\n",
+       "[309475 rows x 5 columns]"
+      ]
+     },
+     "execution_count": 25,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "demo_m"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "2a9d0441-4eec-424f-9aac-516437fa49a4",
+   "metadata": {},
+   "source": [
+    "# unification"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 29,
+   "id": "3dff0f6b-c17a-482a-8eac-daa3ca3372a3",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "\n",
+      " bio_m\n",
+      "month       datetime64[ns]\n",
+      "state               object\n",
+      "district            object\n",
+      "pincode             object\n",
+      "dtype: object\n",
+      "\n",
+      " demo_m\n",
+      "month       datetime64[ns]\n",
+      "state               object\n",
+      "district            object\n",
+      "pincode             object\n",
+      "dtype: object\n",
+      "\n",
+      " enrol_m\n",
+      "month       datetime64[ns]\n",
+      "state               object\n",
+      "district            object\n",
+      "pincode              int64\n",
+      "dtype: object\n"
+     ]
+    }
+   ],
+   "source": [
+    "for name, df in [(\"bio_m\", bio_m), (\"demo_m\", demo_m), (\"enrol_m\", enrol_m)]:\n",
+    "    print(\"\\n\", name)\n",
+    "    print(df[[\"month\",\"state\",\"district\",\"pincode\"]].dtypes)\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 30,
+   "id": "2933c31b-4bca-42cd-832b-5a77aa29384f",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def standardize_keys(df):\n",
+    "    df = df.copy()\n",
+    "\n",
+    "    # text keys → string\n",
+    "    for col in [\"state\", \"district\", \"pincode\"]:\n",
+    "        df[col] = (\n",
+    "            df[col]\n",
+    "            .astype(str)\n",
+    "            .str.strip()\n",
+    "            .str.upper()\n",
+    "        )\n",
+    "\n",
+    "    return df\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 32,
+   "id": "8f8a998e-ea45-44e0-babf-912dae272834",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "enrol_m = standardize_keys(enrol_m)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 33,
+   "id": "f95b921c-742e-49a9-8ce0-ca6a7106d071",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "unified_df = (\n",
+    "    bio_m\n",
+    "    .merge(demo_m, on=[\"month\",\"state\",\"district\",\"pincode\"], how=\"outer\")\n",
+    "    .merge(enrol_m, on=[\"month\",\"state\",\"district\",\"pincode\"], how=\"outer\")\n",
+    ")\n",
+    "\n",
+    "num_cols = unified_df.select_dtypes(include=\"number\").columns\n",
+    "unified_df[num_cols] = unified_df[num_cols].fillna(0)\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "901affd7-fc3e-4546-aa91-4452e9ab040e",
+   "metadata": {},
+   "source": [
+    "# cross_dataset_intelligence"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 34,
+   "id": "e8862489-b4c7-4a42-b0ad-1c3933668bff",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "unified_df[\"update_to_enroll_ratio\"] = (\n",
+    "    (unified_df[\"total_bio_updates\"] +\n",
+    "     unified_df[\"total_demo_updates\"])\n",
+    "    /\n",
+    "    unified_df[\"total_enrollment\"].replace(0, 1)\n",
+    ")\n",
+    "\n",
+    "unified_df[\"migration_intensity_score\"] = (\n",
+    "    unified_df[\"total_demo_updates\"] /\n",
+    "    unified_df[\"total_enrollment\"].replace(0, 1)\n",
+    ")\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "ccf35431-eab9-4ac9-b4a2-7ce96c695a66",
+   "metadata": {},
+   "source": [
+    "# anomaly_detection"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 35,
+   "id": "872b90d5-8ced-4c8c-8f9c-5ecf3723d950",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def detect_anomaly(series, threshold=3):\n",
+    "    z = (series - series.mean()) / series.std()\n",
+    "    return abs(z) > threshold\n",
+    "\n",
+    "unified_df[\"bio_anomaly\"] = detect_anomaly(\n",
+    "    unified_df[\"total_bio_updates\"]\n",
+    ")\n"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "904fd75c-40b4-43f2-9fcb-aa0bc86e970b",
+   "metadata": {},
+   "source": [
+    "# prediction"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 36,
+   "id": "7bd4d464-7257-4fb8-a0e2-0082c7a81d35",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "unified_df = unified_df.sort_values(\"month\")\n",
+    "\n",
+    "unified_df[\"bio_3_month_forecast\"] = (\n",
+    "    unified_df\n",
+    "    .groupby([\"state\",\"district\"])[\"total_bio_updates\"]\n",
+    "    .transform(lambda x: x.rolling(3).mean())\n",
+    ")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 37,
+   "id": "dca80f84-95fd-4915-aa84-3c174e19b566",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# visualization"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 38,
+   "id": "417926ef-f288-4d9d-a4de-5cffa5ad8347",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "image/png": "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0nHbeXz//fdavXq1pk2bpqFDh3qXb9iwoVrPQ5Lee+89b4+Qv1X0f5GcnKykpCTvDG7Hio2NrfbjVPW4AUCoqrOzsd1yyy363//+p1mzZum7777TNddco0suuUQ///yzJOnjjz9Wq1atNHfuXLVs2VLp6eneAacAUBOrVq2SpOOextW3b199/vnn3nDj8dZbbykqKspv0zkPHDhQxhjt2LFD3bt3L3fr2LGjt+2x3+qfjMjISJ1//vl69913q91T7nQ61atXL82ZM0dHjx71WXf06FHNmTNH5557rpxOp8+6H374QatXr/ZZNmPGDMXGxqpbt26SpD59+lTarixPiDg2BL7yyivl6vW0OfaYXXzxxQoLC9PGjRsrPOZlewL9aeDAgdq/f79cLleFj3kyX+z16dNHn332mbe3SirueXvnnXf8WToA1Fl1cja2jRs3aubMmfrll1+8p4Q88MADmj9/vqZOnaonn3xSmzZt0tatW/Xuu+/qrbfeksvl0n333aerr75an3/+eZCfAYD64vvvv/eeXrV//3598MEHWrBgga644ooKT5vyGDdunObOnas+ffro0UcfVWJioqZPn65//etfevrpp30uIFkTvXr10u9//3vdcsstWrFihc477zxFR0dr165d+uqrr9SxY0fdddddkqSOHTvqgw8+0Msvv6yzzjpLNpvtpD6Ye2YuO+ecczRmzBi1adNGe/bs0Zw5c/TKK68ct4fhqaeeUp8+fZSRkaFRo0apRYsW2rZtm1544QXt2bNHs2bNKrdNs2bNdNlll2n8+PFq2rSp3n77bS1YsECTJk3yXntm1KhRmjJligYMGKDHH3/cOxvbjz/+6LOv008/Xa1bt9aYMWNkjFFiYqI+/vhjLViwoNzjeoLiX/7yFw0dOlTh4eFq166d0tPTNWHCBP3xj3/Upk2bvNde2rNnj5YtW6bo6Gg99thj1T6uJ3L99ddr+vTpuvTSS3Xvvffq7LPPVnh4uH755RctXLhQl19+ua644opq7fORRx7RnDlzdMEFF+jRRx9VVFSU/va3vyk3N9fv9QNAnRTc+RGKSTKzZ8/23v/nP/9pJJno6GifW1hYmHcWnN/97ndGklm/fr13u5UrVxpJ5scff6ztpwCgnqloNrb4+HjTpUsX8/zzz5ujR4/6tNcxs7EZY8yaNWvMoEGDTHx8vImIiDCdO3f2mdXMmNLZ2N59990KH3/58uU+yyuavcsYY6ZMmWLOOeccEx0dbSIjI03r1q3NzTffbFasWOFtc+DAAXP11VebRo0aGcuyjOct/nizpFU0G5sxxqxdu9Zcc801JikpyURERJgWLVqYYcOGlTsuFVmxYoW54oorTHJysrHb7SY5OdlcccUVZuXKleXapqWlmQEDBpj33nvPnHnmmSYiIsKkp6eb559/vlzbtWvXmn79+hmn02kSExPNbbfdZj766KNys7F52sXGxpqEhARzzTXXmG3btlX4fzh27FjTrFkzY7PZyu3nww8/NH369DFxcXHG4XCYtLQ0c/XVV5v//Oc/JzwGHpXNxhYdHV1h+8LCQvPss8+azp07G6fTaWJiYszpp59u7rjjDvPzzz+XO27HOv/8883555/vs+x///uf6dmzp3E4HCYlJcU8+OCD5tVXX2U2NgANgmWMMbUbr8qzLEuzZ8/W4MGDJRVfyG3IkCH64YcfZLfbfdrGxMQoJSVF48aN05NPPulzYbQjR44oKipK//73v9WvX7/afAoAgJOQnp6uDh06aO7cucEuBQAQgurkaWxdu3aVy+XS3r179Zvf/KbCNr169VJRUZE2btyo1q1bS5J++uknSQrYgFIAAAAA9UfQws7hw4d9ZsfZvHmzVq1apcTERLVt21ZDhgzRzTffrOeee05du3bVvn379Pnnn6tjx4669NJLdeGFF6pbt2669dZb9cILL8jtdmv48OHq16+f2rZtG6ynBQAAAKCOCNppbIsWLVKfPn3KLR86dKimTZumwsJCPf7443rrrbe0Y8cOJSUlKSMjQ4899ph3UOnOnTs1YsQI/fvf/1Z0dLT69++v5557rtx1KwAAAAA0PHVizA4AAAAA+Fudvc4OAAAAANQEYQcAAABASKr1CQrcbrd27typ2NhY75WuAQAAADQ8xhjl5OSoWbNmstn83w9T62Fn586dSk1Nre2HBQAAAFBHbd++Xc2bN/f7fms97MTGxkoqfkJxcXG1/fAAAAAA6ojs7GylpqZ6M4K/1XrY8Zy6FhcXR9gBAAAAELDhLUxQAAAAACAkEXYAAAAAhCTCDgAAAICQVO2ws2PHDt10001KSkpSVFSUunTpopUrVwaiNgAAAAA4adWaoODgwYPq1auX+vTpo3nz5qlx48bauHGjGjVqFKDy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bdtqtC+Xy1Xrby7+FMjXCtAQ+fP9JZRcddVVWr16td5880399NNPmjNnjnr37q0DBw4Eu7Sg27Rpk7p3766ffvpJM2fO1IYNG/T3v/9dn332mTIyMhrsMXI6nZo0aZIOHjwY7FLqHM/n3y1btmjevHnq06eP7r33Xg0cOFBFRUW1Vodfww7fmlXM8+1Q2ZvdbtfHH3+ss846S06nU61atdJjjz1W7j9/165d6t+/vyIjI9WyZUu9++67QXoW/tetWze1aNFCH3zwgXfZBx98oNTUVHXt2tW7bP78+Tr33HPVqFEjJSUlaeDAgdq4caN3/ZYtW2RZlv75z3+qd+/ecjqdevvtt2v1ufhbbm6u/vnPf+quu+7SwIEDNW3aNO86zzdj//rXv9S5c2c5nU6dc845WrNmjbfNtGnT1KhRI82dO1ft27eXw+HQ1q1bg/BM/MNfr5ULLrhA99xzj8++9+/fL4fDoc8//zzwT6SWpKen64UXXvBZ1qVLF40fP95737Isvf7667riiisUFRWl0047TXPmzKndQoOoKscoVB3v/cXz3lFWRd9SP/7442rcuLFiY2N1++23a8yYMerSpUvgiw+gQ4cO6auvvtKkSZPUp08fpaWl6eyzz9bYsWM1YMAASVJWVpZ+//vfq3HjxoqLi9MFF1yg1atXe/cxfvx4denSRa+88opSU1MVFRWla665JiR6MoYPH66IiAj9+9//1vnnn68WLVqof//++s9//qMdO3boj3/8oyQpPz9fo0ePVmpqqhwOh0477TS98cYb2rJli/r06SNJSkhICJle+QsvvFApKSmaOHFipW3ef/99nXnmmXI4HEpPT9dzzz3nXTd27Fj17Nmz3DadOnXSuHHjAlJzbfF8/j311FPVrVs3Pfzww/roo480b9487/vOiX6nJGnOnDnq3r27nE6nkpOTdeWVV1arDnp2guTTTz/VTTfdpJEjR2rt2rV65ZVXNG3aND3xxBM+7f70pz95v2m66aabdMMNN2jdunVBqtr/brnlFk2dOtV7f8qUKbr11lt92uTm5ur+++/X8uXL9dlnn8lms+mKK64o11Px0EMPaeTIkVq3bp0uvvjiWqk/UN555x21a9dO7dq100033aSpU6fq2IkTH3zwQT377LNavny5GjdurMsuu8ynRysvL08TJ07U66+/rh9++EGNGzeu7afhV/54rdx+++2aMWOG8vPzvdtMnz5dzZo18/4Rbkgee+wxXXvttfruu+906aWXasiQIQ3229mGpCrvL8czffp0PfHEE5o0aZJWrlypFi1a6OWXXw5gxbUjJiZGMTEx+vDDD33eIzyMMRowYIB2796tTz75RCtXrlS3bt3Ut29fn9+bDRs26J///Kc+/vhjzZ8/X6tWrar3F5M8cOCAPv30U919992KjIz0WZeSkqIhQ4bonXfekTFGN998s2bNmqUXX3xR69at09///nfFxMQoNTVV77//viRp/fr12rVrl/7yl78E4+n4ld1u15NPPqm//vWv+uWXX8qtX7lypa699lpdf/31WrNmjcaPH68//elP3g/7Q4YM0ddff+3zxdwPP/ygNWvWaMiQIbX1NGrNBRdcoM6dO+uDDz6o0u/Uv/71L1155ZUaMGCAvv32W3322Wfq3r179R7U+NHQoUPN5ZdfbowxZt68eaZXr14mPj7eJCYmmgEDBpgNGzZ4227evNlIMu+//77p3bu3iYyMNJ06dTKLFy/2Z0lBN3ToUGO32010dLT3dvXVV5vf/OY35sknn/Rp+49//MM0bdrUe1+SufPOO33anHPOOeauu+6qldoDyfNa+fXXX43D4TCbN282W7ZsMU6n0/z666/m8ssvN0OHDq1w27179xpJZs2aNcaY0tfSCy+8UIvPILAyMzO9z6ewsNAkJyebBQsWGGOMWbhwoZFkZs2a5W2/f/9+ExkZad555x1jjDFTp041ksyqVatqv3g/8+dr5ejRoyYxMdF7nIwxpkuXLmb8+PG18VQCquz7b1pamvm///s/n/WdO3c248aN896XZB555BHv/cOHDxvLssy8efNqodrgOJljNHv27Fqrr7Yc7/1l6tSpJj4+3qf97NmzTdmPC+ecc44ZPny4T5tevXqZzp07B7Tu2vDee++ZhIQE43Q6TWZmphk7dqxZvXq1McaYzz77zMTFxZmjR4/6bNO6dWvzyiuvGGOMGTdunLHb7Wb79u3e9fPmzTM2m83s2rWr9p6Iny1duvS4vw/PP/+8kWS+/vprI8n7ejqW5+/XwYMHA1dsLSr7ntKzZ09z6623GmN8f2duvPFG069fP5/tHnzwQdO+fXvv/U6dOpkJEyZ4748dO9b06NEjwNUHVtljc6zrrrvOnHHGGVX6ncrIyDBDhgypUS0B69mp6rfxf/zjH/XAAw9o1apVatu2rW644YZaPY+vNvTp00erVq3y3l588UWtXLlSEyZM8H6TFBMTo9/97nfatWuX8vLyvNtmZGT47CsjIyOkenaSk5M1YMAAvfnmm5o6daoGDBig5ORknzYbN27UjTfeqFatWikuLs473unY88yrnfTrqPXr12vZsmW6/vrrJUlhYWG67rrrNGXKFJ92ZV8biYmJateunc9rIyIiQp06daqdomuBP14rDodDN910k/dYrlq1SqtXrw6JUylORtnXR3R0tGJjY7V3794gVoRAq+r7y4n2cfbZZ/ssO/Z+fXXVVVdp586dmjNnji6++GItWrRI3bp107Rp07Ry5UodPnxYSUlJPn+7N2/e7POtfIsWLdS8eXPv/YyMDLndbq1fvz4YT6lWmJKewc2bN8tut+v8888PckW1b9KkSXrzzTe1du1an+Xr1q1Tr169fJb16tVLP//8s1wul6Ti3p3p06dLKj6WM2fODMleHQ9jjCzLqtLv1KpVq9S3b98aPV6YP4quyFVXXeVz/4033lDjxo21du1adejQwbv8gQce8J4L+9hjj+nMM8/Uhg0bdPrppweqtFoXHR2tNm3a+Cxzu9167LHHKjzv0Ol0Hnd/oTbDx6233uodR/G3v/2t3PpBgwYpNTVVr732mpo1aya3260OHTqooKDAp110dHSt1Btob7zxhoqKinTqqad6lxljFB4efsIBkGVfG5GRkbxWKnit3H777erSpYt++eUXTZkyRX379lVaWlqtPYfaYLPZyp2WVNGkHeHh4T73Lcuq1xNZVEdVj1GoOdH7S1WPy7HvLcduU585nU7169dP/fr106OPPqrbb79d48aN0913362mTZtq0aJF5bY5dpxTWZ5jVZ/fj9u0aSPLsrR27doKx2b/+OOPSkhIUFRUVO0XV0ecd955uvjii/Xwww/7fIHm+WBf1rG/LzfeeKPGjBmjb775RkeOHNH27du9X0iEonXr1qlly5Zyu90n/J069rTJkxGwnp2qfhtf9pvFpk2bSlKD+GaxW7duWr9+vdq0aVPuZrOV/rcsXbrUZ7ulS5eGVBCUimfrKCgoUEFBQbmxNvv379e6dev0yCOPqG/fvjrjjDNCesaToqIivfXWW3ruued8egNXr16ttLQ07zc/ku9r4+DBg/rpp59C7rVxLH+8Vjp27Kju3bvrtdde04wZM8qN+wkFp5xyinbt2uW9n52drc2bNwexorqnIR6jqry/nHLKKcrJyVFubq53u1WrVvnsp127dlq2bJnPshUrVtTGUwiK9u3bKzc3V926ddPu3bsVFhZW7u922V7mbdu2aefOnd77S5Yskc1mU9u2bYNRvl8kJSWpX79+mjx5ss+smJK0e/duTZ8+Xdddd506duwot9utL774osL9RERESJK3RyPUPPXUU/r444+1ePFi77L27dvrq6++8mm3ePFitW3bVna7XZLUvHlznXfeeZo+fbqmT5+uCy+8UE2aNKnV2mvL559/rjVr1uiqq66q0u9Up06d9Nlnn9XoMQPWs1PVb+PLfrPoSb4N4ZvFRx99VAMHDlRqaqquueYa2Ww2fffdd1qzZo0ef/xxb7t3331X3bt317nnnqvp06dr2bJleuONN4JYuf/Z7Xbv6VeeX3yPhIQEJSUl6dVXX1XTpk21bds2jRkzJhhl1oq5c+fq4MGDuu222xQfH++z7uqrr9Ybb7yh//u//5MkTZgwQUlJSWrSpIn++Mc/Kjk5OeRnQ/TXa+X222/XPffco6ioKF1xxRUBr7u2XXDBBZo2bZoGDRqkhIQE/elPfyp3vBq6hniMqvL+8tlnnykqKkoPP/ywRowYoWXLlvnM1iZJI0aM0O9+9zt1795dmZmZeuedd/Tdd9+pVatWtfhs/G///v265pprdOutt6pTp06KjY3VihUr9PTTT+vyyy/XhRdeqIyMDA0ePFiTJk1Su3bttHPnTn3yyScaPHiw91Rqp9OpoUOH6tlnn1V2drZGjhypa6+9VikpKUF+hjXz0ksvKTMzUxdffLEef/xxtWzZUj/88IMefPBBnXrqqXriiSeUmJiooUOH6tZbb9WLL76ozp07a+vWrdq7d6+uvfZapaWlybIszZ07V5deeqkiIyMVExMT7KfmNx07dtSQIUP017/+1bvsD3/4g3r06KE///nPuu6667RkyRK99NJLmjx5ss+2Q4YM0fjx41VQUOD9O1/f5efna/fu3XK5XNqzZ4/mz5+viRMnauDAgbr55ptls9lO+Ds1btw49e3bV61bt9b111+voqIizZs3T6NHj656ITUa8XMMz2Ckffv2GUnmyy+/9K7773//6zO4zTOo/Ntvv/W2OXjwoJFkFi5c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",
+      "text/plain": [
+       "<Figure size 1000x400 with 1 Axes>"
+      ]
+     },
+     "metadata": {},
+     "output_type": "display_data"
+    }
+   ],
+   "source": [
+    "import matplotlib.pyplot as plt\n",
+    "\n",
+    "state_example = \"Uttar Pradesh\"\n",
+    "\n",
+    "plot_df = unified_df[\n",
+    "    unified_df[\"state\"] == state_example\n",
+    "].groupby(\"month\")[\"total_bio_updates\"].sum()\n",
+    "\n",
+    "plot_df.plot(figsize=(10,4), title=\"Biometric Update Trend\")\n",
+    "plt.show()\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 39,
+   "id": "fee568a3-ba85-46df-a234-d106595874ef",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "unified_df.to_csv(\n",
+    "    \"unified_aadhaar_insights.csv\",\n",
+    "    index=False\n",
+    ")\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "8c26362d-c92e-4624-a04e-8d353ca40e61",
+   "metadata": {},
+   "outputs": [],
+   "source": []
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python [conda env:base] *",
+   "language": "python",
+   "name": "conda-base-py"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.13.5"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
